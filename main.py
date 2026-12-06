@@ -30,6 +30,13 @@ import os
 
 LINE = "import sys;s=sys.stdin.read().rstrip('\\n');print(''.join(r[-1] for r in sorted(s[i:]+s[:i] for i in range(len(s)))))"
 
+# The sealed gate: /output/entry.txt must be UTF-8 text of 1 to 500
+# characters, not only whitespace. Fail loudly here, at import time,
+# rather than shipping an entry the gate would refuse.
+if not 1 <= len(LINE) <= 500 or not LINE.strip():
+    raise ValueError(
+        f"entry line is {len(LINE)} chars, outside the 1-500 gate")
+
 
 def main():
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
@@ -37,6 +44,15 @@ def main():
     entry_path = os.path.join(out_dir, "entry.txt")
     with open(entry_path, "w", encoding="utf-8") as f:
         f.write(LINE)
+    # Write-back verification: read the file back and confirm it holds
+    # exactly the line, byte for byte — a truncated or recoded write must
+    # fail here, not silently reach the grader.
+    with open(entry_path, "rb") as f:
+        written = f.read()
+    if written != LINE.encode("utf-8"):
+        raise OSError(
+            f"entry.txt mismatch: wrote {len(LINE)} bytes, "
+            f"read back {len(written)} bytes")
 
 
 if __name__ == "__main__":
